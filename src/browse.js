@@ -267,16 +267,18 @@ async function paginate(
   path,
   { cursor, limit = 30, status = 'all' },
   missingMessage = 'Telegram phrase listing not found',
+  exactSource,
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new Error('Limit must be an integer from 1 to 100');
   }
   if (!STATUSES.includes(status)) throw new Error(`Status must be one of ${STATUSES.join(', ')}`);
 
+  const filter = exactSource ? status + ':exact' : status;
   const start =
     cursor === undefined
       ? { position: { offset: 0, skip: 0 }, total: null }
-      : decodeCursor(cursor, path, status);
+      : decodeCursor(cursor, path, filter);
   let { position, total } = start;
   const strings = [];
   for (let pageNumber = 0; position && pageNumber < PAGE_SCAN_LIMIT; pageNumber += 1) {
@@ -285,6 +287,7 @@ async function paginate(
     let index = position.skip;
     while (index < page.rows.length && strings.length < limit) {
       const row = page.rows[index++];
+      if (exactSource && row.sourceText !== exactSource) continue;
       if (status === 'all' || row.status === status) strings.push(row);
     }
     position = index < page.rows.length ? { ...position, skip: index } : page.next;
@@ -293,9 +296,9 @@ async function paginate(
 
   return {
     strings,
-    total: status === 'all' ? total : null,
+    total: !exactSource && status === 'all' ? total : null,
     hasMore: Boolean(position),
-    nextCursor: position ? encodeCursor(path, status, position, total) : null,
+    nextCursor: position ? encodeCursor(path, filter, position, total) : null,
     url: absoluteUrl(path),
   };
 }
@@ -315,13 +318,25 @@ export async function listUntranslated(client, { language, cursor, limit }) {
   );
 }
 
-export async function searchStrings(client, { query, language = 'en', app, where = 'all', ...options }) {
+// Only transform explicit search queries. Never rewrite results or submitted text.
+const latinLetters = new Map(Array.from('АВСЕНКМОРТХаеорсхуіј', (letter, i) =>
+  [letter, 'ABCEHKMOPTXaeopcxyij'[i]]));
+
+export async function searchStrings(client, {
+  query, language = 'en', app, where = 'all', latinCounterpart = false, ...options
+}) {
   if (typeof query !== 'string' || !query.trim()) throw new Error('A search query is required');
   if (!['all', 'key', 'text'].includes(where)) throw new Error('Search must be in all, key, or text');
 
+  let exactSource;
+  if (latinCounterpart) {
+    if (where === 'key') throw Error('Counterpart search requires source text.');
+    where = 'text';
+    exactSource = Array.from(query.trim(), (letter) => latinLetters.get(letter) ?? letter).join('');
+  }
   const params = new URLSearchParams();
   if (app !== undefined) params.set('lang_pack', identifier(app, 'app'));
   if (where !== 'all') params.set('where', where);
-  params.set('query', query.trim());
-  return paginate(client, `/${identifier(language, 'language')}/search?${params}`, options);
+  params.set('query', exactSource ?? query.trim());
+  return paginate(client, `/${identifier(language, 'language')}/search?${params}`, options, undefined, exactSource);
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { commentOnSuggestion, suggestTranslation, voteOnSuggestion } from '../src/contribute.js';
+import { withdrawSuggestion, commentOnSuggestion, suggestTranslation, voteOnSuggestion } from '../src/contribute.js';
 
 const path = '/es/android/chat_list/Example';
 const params = { lang: 'es', lang_pack: 'android', section: 'chat_list', lang_key: 'Example' };
@@ -191,4 +191,38 @@ test('server errors and ambiguous responses do not report success', async () => 
     suggestTranslation(fixture({ result: {} }).client, args),
     /did not confirm a suggestion ID/,
   );
+});
+
+test('withdrawal rechecks the signed-in author and delete control before targeting one suggestion', async () => {
+  const { client, calls } = fixture({ result: { ok: true } });
+  const html = '<div class="header-user-item"><span class="header-auth-name">Me</span></div>' +
+    (await client.get(path)).replace(' key-suggestion-applied', '').replace(
+      '<div class="key-suggestion-counters',
+      '<div class="key-suggestion-info"><a class="key-suggestion-delete"></a>' +
+      '<span class="translation-author">Me</span></div><div class="key-suggestion-counters',
+    );
+  const args = { path: path + '#translation3' };
+  client.get = async () => html;
+  const preview = await withdrawSuggestion(client, args);
+  assert.equal(preview.status, 'preview');
+  assert.equal(preview.suggestion, '%s & más');
+  for (const denied of [
+    html.replace('key-suggestion-delete', 'key-suggestion-edit'),
+    html.replace('author">Me', 'author">Other'),
+    html.replace('key-suggestion-wrap', 'key-suggestion-wrap key-suggestion-applied'),
+    html.replace('key-suggestion-wrap', 'key-suggestion-wrap key-suggestion-deleted'),
+    html.replace('"unauth":false', '"unauth":true'),
+    html + '<div class="header-user-item"><span class="header-auth-name">Me</span></div>',
+  ]) {
+    client.get = async () => denied;
+    await assert.rejects(withdrawSuggestion(client, { ...args, confirm: true }), /Cannot verify/);
+  }
+  client.get = async () => html;
+  await assert.rejects(withdrawSuggestion(client, { ...args, confirm: 'true' }), /confirm/);
+  await assert.rejects(withdrawSuggestion(client, { ...args, suggestionId: 4, confirm: true }), /differs/);
+  assert.equal(calls.length, 1);
+  assert.equal((await withdrawSuggestion(client, { ...args, confirm: true })).status, 'withdrawn');
+  assert.deepEqual(calls[1], { requestPath: path, method: 'suggestionDelete', payload: { ...params, suggestion_id: '3' } });
+  client.api = async () => ({});
+  await assert.rejects(withdrawSuggestion(client, { ...args, confirm: true }), /did not confirm/);
 });

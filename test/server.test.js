@@ -46,6 +46,7 @@ test('MCP and REST require bearer, enforce write guard and share validated tools
   try {
     const list = await client.listTools();
     assert.ok(list.tools.some((t) => t.name === 'list_untranslated'));
+    assert.ok(list.tools.some((t) => t.name === 'withdraw_suggestion'));
     const result = await client.callTool({ name: 'session_status', arguments: {} });
     assert.deepEqual(result.structuredContent, { authenticated: true, writesEnabled: false });
     const write = await client.callTool({
@@ -90,6 +91,7 @@ test('suggestions share a cooldown across clients, including failed attempts', a
   for (const method of ['getKeyHistory', 'suggestionAddComment', 'likeSuggestion'])
     await client().api('/', method, {});
   t.mock.timers.tick(29_999);
+  await assert.rejects(client().api('/', 'suggestionDelete', {}), /Retry in 1 second/);
   await assert.rejects(submit('/it'), /Retry in 1 second/);
   t.mock.timers.tick(1);
   assert.equal((await submit('/it')).suggestion_id, 42);

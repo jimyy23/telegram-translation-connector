@@ -6,7 +6,7 @@ import { detailPath } from './client.js';
 import * as browse from './browse.js';
 import { getString } from './detail.js';
 import { recentActivity } from './activity.js';
-import { suggestTranslation, commentOnSuggestion, voteOnSuggestion } from './contribute.js';
+import { suggestTranslation, withdrawSuggestion, commentOnSuggestion, voteOnSuggestion } from './contribute.js';
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const language = id.describe('Telegram language code, for example zh-hans for Simplified Chinese');
@@ -68,6 +68,7 @@ export const tools = {
       query: text,
       language,
       app: app.optional(),
+      latinCounterpart: z.boolean().optional().describe('Search for an exact Latin source after mapping common Cyrillic lookalikes.'),
       where: z.enum(['all', 'key', 'text']).optional(),
       status,
       ...paging,
@@ -93,6 +94,12 @@ export const tools = {
       confirm,
     },
     suggestTranslation,
+    true,
+  ],
+  withdraw_suggestion: [
+    'Preview or withdraw your own unapplied suggestion. Verify the exact ID and text before confirming.',
+    { path, suggestionId, confirm },
+    withdrawSuggestion,
     true,
   ],
   comment_on_suggestion: [
