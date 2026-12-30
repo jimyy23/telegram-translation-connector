@@ -254,6 +254,16 @@ function parseUsage($, entry, base) {
   };
 }
 
+function reviewStatus(status, untranslated, source) {
+  if (status === 'source') return 'source';
+  if (status === 'untranslated') return 'missing';
+  if (!untranslated) return 'applied';
+  // A diff alone can also appear on pages without a review marker.
+  return source.find('.key-default-value ins, .key-default-value del').length
+    ? 'source_changed'
+    : 'flagged';
+}
+
 export function parseDetail(html, requestedUrl) {
   const $ = load(html);
   const entry = $('.tr-key-full-block[data-key]').first();
@@ -288,6 +298,8 @@ export function parseDetail(html, requestedUrl) {
   const currentTranslation =
     suggestions.find((suggestion) => suggestion.applied && !suggestion.deleted) ?? null;
   const source = entry.find('.key-default').first();
+  const untranslated = source.find('.tr-value-untranslated').length > 0;
+  const status = entry.attr('data-lang') === 'en' ? 'source' : currentTranslation ? 'translated' : 'untranslated';
   const history = entry.find('.key-history-wrap').first();
   const description = entry.find('.key-description, .key-description-field').first();
   return {
@@ -306,9 +318,10 @@ export function parseDetail(html, requestedUrl) {
         source.find('.translation-date').first(),
         url,
       ),
-      untranslated: source.find('.tr-value-untranslated').length > 0,
+      untranslated,
     },
-    status: entry.attr('data-lang') === 'en' ? 'source' : currentTranslation ? 'translated' : 'untranslated',
+    status,
+    reviewStatus: reviewStatus(status, untranslated, source),
     currentTranslation,
     suggestions,
     suggestionForm: parseForm($, entry.find('.add-suggestion-form').first()),

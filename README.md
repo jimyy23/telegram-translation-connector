@@ -113,6 +113,18 @@ curl -fsS "http://127.0.0.1:${PORT:-3000}/api/search_strings" \
 | comment_on_suggestion | path, suggestionId, text, optional replyToId and confirm. |
 | vote_on_suggestion | path, suggestionId, vote (like, dislike, clear), optional confirm. |
 
+Telegram’s **Untranslated** queue includes applied translations awaiting review. A queue row with `translation: null` can still have an applied translation. Open its URL with `get_string` using a signed-in session and check `reviewStatus` before suggesting anything. Existing `status` still describes whether a translation is applied, and `source.untranslated` reports the page marker.
+
+| reviewStatus | Meaning on the detail page |
+| --- | --- |
+| `missing` | No active applied suggestion. Pending suggestions may exist. |
+| `source_changed` | An applied translation remains, Telegram flags the phrase and the source shows a diff. Review whether the translation still fits. |
+| `flagged` | Applied and flagged, with no visible source diff to explain why. |
+| `applied` | Applied with no visible flag. Signed-out pages can omit flags. |
+| `source` | English source entry. |
+
+For example, the English typo correction from “Subcribed” to “Subscribed” can leave the existing Chinese translation valid. Check `currentTranslation` for the applied text and `language_pack` for the app’s indexed translation.
+
 For a full app snapshot in one request, use **POST /api/export_pack** with language and app. This JSON-only endpoint returns all source/target pairs in Telegram's search index. The connector retries once when the index is smaller than the app's listed count. Check warnings for a persistent mismatch. Open individual paths with get_string for attribution and review metadata.
 
 Follow nextCursor with the same filters until null, including when a filtered page is empty. Listings scan up to five upstream pages per call. Status accepts all, source, translated or untranslated. A pending proposal can coexist with untranslated status. Pack and emoji results use nextOffset. Limits range from 1 to 100. Listings can change during pagination.

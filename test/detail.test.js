@@ -176,3 +176,31 @@ test('rejects a page without string detail markup', () => {
     /did not return a translation string detail page/,
   );
 });
+
+test('Untranslated can flag an applied translation after a source correction', () => {
+  const path = '/zh-hans/ios/untranslated/Settings.Privacy.ReadTimePremiumActive';
+  const marker = '<span class="tr-value-untranslated"></span>';
+  const page = `
+    <div class="tr-key-full-block" data-lang="zh-hans" data-langpack="ios"
+         data-section="settings" data-key="Settings.Privacy.ReadTimePremiumActive">
+      <div class="key-default diff-wrap">
+        <div class="key-default-value">${marker}<span class="p-value"><span class="value">Sub<ins>s</ins>cribed to Telegram Premium</span></span></div>
+        <div class="key-default-info"><span class="diff-btn"></span></div>
+      </div>
+      <div class="key-suggestions">
+        <div class="key-suggestion-wrap key-suggestion-applied" data-suggestion-id="1">
+          <div class="key-suggestion-value"><span class="p-value"><span class="value">订阅 Telegram 高级版</span></span></div>
+        </div>
+      </div>
+    </div>`;
+  const detail = parseDetail(page, path);
+  assert.equal(detail.status, 'translated');
+  assert.equal(detail.source.untranslated, true);
+  assert.equal(detail.source.text, 'Subscribed to Telegram Premium');
+  assert.equal(detail.currentTranslation.text, '订阅 Telegram 高级版');
+  assert.equal(detail.reviewStatus, 'source_changed');
+  assert.equal(parseDetail(page.replace(marker, ''), path).reviewStatus, 'applied');
+  assert.equal(parseDetail(page.replace('<ins>s</ins>', 's'), path).reviewStatus, 'flagged');
+  assert.equal(parseDetail(page.replace('key-suggestion-applied', ''), path).reviewStatus, 'missing');
+  assert.equal(parseDetail(page.replace('data-lang="zh-hans"', 'data-lang="en"'), path).reviewStatus, 'source');
+});
