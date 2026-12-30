@@ -1,0 +1,15 @@
+services:
+  translations:
+    build: .
+    init: true
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      MCP_TOKEN: ${MCP_TOKEN:?Set MCP_TOKEN in .env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ALLOW_WRITES: ${ALLOW_WRITES:-false}
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-}
+    volumes:
+      - ./session:/app/session
+    restart: unless-stopped

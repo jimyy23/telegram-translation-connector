@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Telegram Translations · Connector</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/dashboard.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="row wrap">
+        <strong>Telegram Translations</strong><span>Connector</span>
+        <button id="lock" class="end" hidden>Lock dashboard</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="message" role="status" hidden></div>
+      <form id="unlock">
+        <h1>Open dashboard</h1>
+        <p>Enter the admin token for this instance to manage Telegram, MCP access and your glossary.</p>
+        <label
+          >Admin token<input id="secret" type="password" autocomplete="current-password" required
+        /></label>
+        <button class="primary">Unlock</button>
+      </form>
+      <div id="dashboard" hidden>
+        <section>
+          <div class="row">
+            <h2>Telegram account</h2>
+            <span id="status">Checking…</span>
+          </div>
+          <p id="writes"></p>
+          <div class="row">
+            <button class="primary" id="login" disabled>Sign in with Telegram</button>
+            <button id="disconnect" hidden>Disconnect</button>
+            <button id="refresh">Check status</button>
+          </div>
+          <div id="approval" hidden>
+            <img id="qr" alt="Telegram sign-in QR code" hidden width="270" height="270" />
+            <p id="instruction"></p>
+            <button id="cancel">Cancel login</button>
+          </div>
+        </section>
+        <section>
+          <h2>Connect an AI agent</h2>
+          <p>
+            Choose Streamable HTTP in your MCP client. Use the URL below and set bearer authentication with
+            the MCP token.
+          </p>
+          <div class="row">
+            <input id="endpoint" aria-label="MCP endpoint" readonly />
+            <button id="copyUrl">Copy URL</button><button id="copyToken">Copy MCP token</button>
+          </div>
+          <details>
+            <summary>JSON configuration</summary>
+            <pre id="config"></pre>
+            <p>Replace YOUR_TOKEN with the copied MCP token. Keep it private.</p>
+          </details>
+        </section>
+        <section>
+          <div class="row">
+            <h2>Translation glossary</h2>
+            <button id="add" class="primary end">Add term</button>
+          </div>
+          <p>Local terms are shared with your agent. Changes stay on this instance.</p>
+          <form id="filters" class="row bottom">
+            <label>From<input id="from" value="en" maxlength="128" required /></label>
+            <label>To<input id="to" value="zh-hans" maxlength="128" required /></label>
+            <label class="grow"
+              >Search<input type="search" id="query" placeholder="Term, translation or note"
+            /></label>
+            <button>Search</button>
+          </form>
+          <div id="pairs" class="row"></div>
+          <form id="editor" hidden>
+            <h3 id="editTitle">Add term</h3>
+            <div class="row">
+              <label class="grow">Source<input id="source" maxlength="1000" required /></label>
+              <label class="grow">Translation<input id="target" maxlength="1000" required /></label>
+            </div>
+            <label>Notes (optional)<textarea id="notes" rows="2" maxlength="8000"></textarea></label>
+            <div class="row">
+              <button class="primary">Save term</button><button type="button" id="dismiss">Cancel</button>
+            </div>
+          </form>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Translation</th>
+                  <th>Notes</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="entries"></tbody>
+            </table>
+          </div>
+          <p id="empty" hidden>No matching terms.</p>
+          <div class="row" id="pager" hidden>
+            <button id="previous">Previous</button><span id="page"></span><button id="next">Next</button>
+          </div>
+        </section>
+        <section>
+          <div class="row">
+            <h2>Recent activity</h2>
+            <button id="reloadEvents" class="end">Refresh</button>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Local time</th>
+                  <th>Channel</th>
+                  <th>Action</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody id="events"></tbody>
+            </table>
+          </div>
+          <p id="noEvents">No activity yet.</p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
