@@ -70,6 +70,8 @@ Click **Login** in the new Chromium window and approve Telegram's sign-in. The h
 
 To allow submissions, set `ALLOW_WRITES=true` in `.env` and run `docker compose up -d`. Each Telegram write tool still defaults to a preview. Show it to the volunteer and obtain approval before calling the same tool with `confirm: true`. This flag is supplied by the client, so enable writes only for trusted clients. If submission times out, inspect the string before retrying. Votes and comments can otherwise change twice.
 
+Confirmed translation suggestions share a 30-second cooldown across all languages, apps, HTTP and stdio clients. Early attempts return a retry delay without queuing a write. Failed Telegram attempts also count. Previews, reads, comments and votes are unaffected. Keep all writable processes on the same local session directory so they share `suggestion-limit.sqlite` across restarts.
+
 ## Use a signed-in Orca tab directly
 
 For **stdio with read-only Telegram access** with Node.js and Orca CLI, run `npm ci`, open Telegram Translations in Orca, and find the tab with `orca browser tab list`. Configure the agent to launch the following command.
