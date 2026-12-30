@@ -58,7 +58,7 @@ export const tools = {
     browse.listStrings,
   ],
   list_untranslated: [
-    'Find strings in the language-wide untranslated queue.',
+    'List the native Untranslated queue, including applied translations awaiting review. Check get_string.reviewStatus before suggesting.',
     { language, ...paging },
     browse.listUntranslated,
   ],
@@ -76,7 +76,7 @@ export const tools = {
     browse.searchStrings,
   ],
   get_string: [
-    'Read a phrase, current translation, suggestions, votes, authors, dates, screenshots, usage, history and comments. Check warnings for partial results.',
+    'Read a phrase, reviewStatus (missing, source_changed, flagged, applied or source), current translation, suggestions, votes, authors, dates, screenshots, usage, history and comments. Check warnings for partial results.',
     { path, history: z.boolean().optional(), comments: z.boolean().optional() },
     (c, args) => getString(c, { ...args, path: detailPath(args.path) }),
   ],
