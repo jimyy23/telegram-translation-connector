@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path';
+import { sendSuggestion } from './suggestion-limit.js';
 import { CookieJar } from 'tough-cookie';
 import { readFile } from 'node:fs/promises';
 
@@ -37,15 +39,16 @@ export async function openClient({ file = sessionPath, writes = false } = {}) {
   } catch (err) {
     if (err.code !== 'ENOENT') throw Error('Cannot read session file. Run npm run login again.');
   }
-  return new TelegramClient({ cookies, writes });
+  return new TelegramClient({ cookies, writes, file });
 }
 
 // A fresh jar per operation keeps the page hash paired with the session that loaded it.
 export class TelegramClient {
   #jar = new CookieJar();
   #pages = new Map();
-  constructor({ cookies = [], writes = false, request = fetch } = {}) {
+  constructor({ cookies = [], writes = false, request = fetch, file = sessionPath } = {}) {
     this.request = request;
+    this.limitFile = join(dirname(file), 'suggestion-limit.sqlite');
     this.writes = writes;
     for (const cookie of cookies) {
       if (cookie.expires > 0 && cookie.expires <= Date.now() / 1000) continue;
@@ -56,13 +59,15 @@ export class TelegramClient {
   async #send(url, params, referer, redirects = 0) {
     const headers = { cookie: this.#jar.getCookieStringSync(url.href) };
     if (params) Object.assign(headers, { origin, referer, 'X-Requested-With': 'XMLHttpRequest' });
-    const response = await this.request(url, {
+    const options = {
       headers,
       redirect: 'manual',
       signal: AbortSignal.timeout(25000),
       method: params ? 'POST' : 'GET',
       body: params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)) : undefined,
-    });
+    };
+    const send = () => this.request(url, options);
+    const response = await (params?.method === 'addSuggestion' ? sendSuggestion(this.limitFile, send) : send());
     for (const c of response.headers.getSetCookie())
       this.#jar.setCookieSync(c, url.href, { ignoreError: true });
     if (!params && [301, 302, 303, 307, 308].includes(response.status) && redirects < 4) {

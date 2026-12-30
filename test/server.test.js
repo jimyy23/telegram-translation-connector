@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -56,12 +59,52 @@ test('MCP and REST require bearer, enforce write guard and share validated tools
   }
 });
 
-test('page API reuses scoped session, preserves bracket parameters and refuses guest submissions', async () => {
+function temporarySession(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'telegram-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return join(dir, 'telegram.json');
+}
+
+test('suggestions share a cooldown across clients, including failed attempts', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const file = temporarySession(t);
+  const attempts = [];
+  const client = () => new TelegramClient({
+    writes: true,
+    file,
+    request: async (_, options) => {
+      if (options.method === 'GET')
+        return new Response('<script>ajInit({"unauth":false,"apiUrl":"/api"});</script>');
+      const method = options.body.get('method');
+      if (method !== 'addSuggestion') return Response.json({ ok: true });
+      attempts.push(Date.now());
+      if (attempts.length === 1) throw Error('timeout');
+      return Response.json({ suggestion_id: 42 });
+    },
+  });
+  const submit = (path) => client().api(path, 'addSuggestion', {});
+  await Promise.all([
+    assert.rejects(submit('/es'), /timeout/),
+    assert.rejects(submit('/de'), /Retry in 30 seconds/),
+  ]);
+  for (const method of ['getKeyHistory', 'suggestionAddComment', 'likeSuggestion'])
+    await client().api('/', method, {});
+  t.mock.timers.tick(29_999);
+  await assert.rejects(submit('/it'), /Retry in 1 second/);
+  t.mock.timers.tick(1);
+  assert.equal((await submit('/it')).suggestion_id, 42);
+  await assert.rejects(submit('/es'), /Retry in 30 seconds/);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[1] - attempts[0], 30_000);
+});
+
+test('page API reuses scoped session, preserves bracket parameters and refuses guest submissions', async (t) => {
   const config = (unauth) =>
     '<script>ajInit(' + JSON.stringify({ unauth, apiUrl: '/api?hash=example' }) + ');</script>';
   let calls = 0;
   const client = new TelegramClient({
     writes: true,
+    file: temporarySession(t),
     request: async (url, options) => {
       calls++;
       if (options.method === 'GET')
