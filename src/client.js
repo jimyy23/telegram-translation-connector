@@ -67,7 +67,8 @@ export class TelegramClient {
       body: params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)) : undefined,
     };
     const send = () => this.request(url, options);
-    const response = await (params?.method === 'addSuggestion' ? sendSuggestion(this.limitFile, send) : send());
+    const limited = ['addSuggestion', 'suggestionDelete'].includes(params?.method);
+    const response = await (limited ? sendSuggestion(this.limitFile, send) : send());
     for (const c of response.headers.getSetCookie())
       this.#jar.setCookieSync(c, url.href, { ignoreError: true });
     if (!params && [301, 302, 303, 307, 308].includes(response.status) && redirects < 4) {

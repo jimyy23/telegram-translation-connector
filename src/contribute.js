@@ -283,3 +283,39 @@ export async function voteOnSuggestion(client, { path, suggestionId, vote, confi
   }
   return { status: 'submitted', ...details, likes: result.likes, dislikes: result.dislikes };
 }
+
+// Telegram's Edit control only prefills addSuggestion. Withdrawal is a
+// separate, targeted action exposed by the signed-in user's delete control.
+export async function withdrawSuggestion(client, { path, suggestionId, confirm = false }) {
+  checkConfirmation(confirm);
+  const target = parseTarget(path);
+  const phrase = await readPhrase(client, target);
+  const { $, block } = phrase;
+  const { id, suggestion, value } = findSuggestion(phrase, target, suggestionId);
+  const account = $('.header-user-item .header-auth-name');
+  const info = suggestion.find('.key-suggestion-info');
+  const author = info.find('.translation-author');
+  if (
+    isGuest(phrase) || account.length !== 1 || !account.text().trim() ||
+    author.length !== 1 || author.text().trim() !== account.text().trim() ||
+    info.children('a.key-suggestion-delete').length !== 1 ||
+    suggestion.is('.key-suggestion-applied, .key-suggestion-deleted') ||
+    block.find('.key-suggestion-apply, [name="apply"], [data-name="apply"]').length ||
+    value == null
+  ) {
+    throw Error('Cannot verify an eligible suggestion belonging to the signed-in volunteer.');
+  }
+  const details = {
+    action: 'withdraw_suggestion',
+    path: phrase.path,
+    suggestionId: id,
+    author: author.text().trim(),
+    suggestion: value,
+    url: origin + phrase.path + '#translation' + id,
+  };
+  if (!confirm) return { status: 'preview', ...details };
+  const result = await submit(client, phrase, 'suggestionDelete', { suggestion_id: id });
+  if (result.ok !== true && result.ok !== 1)
+    throw Error('Telegram did not confirm withdrawal. Check the phrase before retrying.');
+  return { status: 'withdrawn', ...details };
+}

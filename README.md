@@ -70,7 +70,9 @@ Click **Login** in the new Chromium window and approve Telegram's sign-in. The h
 
 To allow submissions, set `ALLOW_WRITES=true` in `.env` and run `docker compose up -d`. Each Telegram write tool still defaults to a preview. Show it to the volunteer and obtain approval before calling the same tool with `confirm: true`. This flag is supplied by the client, so enable writes only for trusted clients. If submission times out, inspect the string before retrying. Votes and comments can otherwise change twice.
 
-Confirmed translation suggestions share a 30-second cooldown across all languages, apps, HTTP and stdio clients. Early attempts return a retry delay without queuing a write. Failed Telegram attempts also count. Previews, reads, comments and votes are unaffected. Keep all writable processes on the same local session directory so they share `suggestion-limit.sqlite` across restarts.
+Confirmed translation suggestions and withdrawals share a 30-second cooldown across all languages, apps, HTTP and stdio clients. Early attempts return a retry delay without queuing a write. Failed Telegram attempts also count. Previews, reads, comments and votes are unaffected. Keep all writable processes on the same local session directory so they share `suggestion-limit.sqlite` across restarts.
+
+Telegram’s Edit button prefills a new suggestion. Submitting it can leave both suggestions visible. To correct a suggestion, preview and approve the replacement separately, then verify it on Telegram. Only with separate volunteer approval, use `withdraw_suggestion` on the old ID. Review the preview text and ID before repeating with `confirm: true`. The connector checks Telegram’s delete control and matching account and author display names on each request, and rejects applied or deleted suggestions and visible application controls. Display names are not unique. Use a regular volunteer session because the page provides no stable author ID for independent verification.
 
 ## Use a signed-in Orca tab directly
 
@@ -101,12 +103,13 @@ curl -fsS "http://127.0.0.1:${PORT:-3000}/api/search_strings" \
 | list_sections | language, app. Returns section IDs and available counts. |
 | list_strings | language, app, section. Optional status, limit and cursor. |
 | list_untranslated | language, optional limit and cursor. Cross-app queue requires a signed-in session for some languages. |
-| search_strings | language, query, optional app, where (all, key, text), status, limit and cursor. |
+| search_strings | language, query, optional app, where (all, key, text), status, limit and cursor. Set latinCounterpart to true for exact source matches after converting common Cyrillic lookalikes in the query to Latin letters. |
 | get_string | path or full string URL in the path field. Optional history and comments default to true. |
 | recent_activity | language, optional app and cursor, kind (translations, suggestions, comments). |
 | language_pack | language, app. Optional substring query, offset and limit. Reads the app pack for each request. |
 | emoji_keywords | language, optional query, offset and limit. Search by emoji or keyword. |
 | suggest_translation | path and either text or plurals, optional confirm. Submissions enter review. |
+| withdraw_suggestion | path, suggestionId (or #translation link), optional confirm. Preview the exact suggestion before withdrawal. |
 | comment_on_suggestion | path, suggestionId, text, optional replyToId and confirm. |
 | vote_on_suggestion | path, suggestionId, vote (like, dislike, clear), optional confirm. |
 

@@ -284,3 +284,25 @@ test('untranslated listing preserves pending suggestions and retries a transient
     /untranslated listing is unavailable/,
   );
 });
+
+test('opt-in Latin counterpart search maps Cyrillic С and filters exact sources before paging', async () => {
+  const client = {
+    async get(url) {
+      if (url.endsWith('query=%D0%A1ancel')) return phrasePage('');
+      assert.equal(url, '/es/search?where=text&query=Cancel');
+      const item = (key, value) => row(key, '', '<span class="value">' + value + '</span>');
+      return phrasePage(item('A', 'Cancel now') + item('B', 'Cancel') + item('C', 'Cancel'));
+    },
+  };
+  const args = { language: 'es', query: '\u0421ancel', limit: 1 };
+  assert.deepEqual((await searchStrings(client, args)).strings, []);
+  const exact = { ...args, latinCounterpart: true };
+  const first = await searchStrings(client, exact);
+  assert.equal(first.strings[0].key, 'B');
+  assert.equal(first.total, null);
+  const next = await searchStrings(client, { ...exact, cursor: first.nextCursor });
+  assert.equal(next.strings[0].key, 'C');
+  await assert.rejects(searchStrings(client, {
+    language: 'es', query: 'Cancel', where: 'text', cursor: first.nextCursor,
+  }), /cursor/);
+});
