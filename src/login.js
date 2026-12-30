@@ -1,8 +1,8 @@
-import { chromium } from 'playwright';
+import { launchBrowser } from './browser.js';
 import { saveSession } from './telegram-login.js';
 import { origin } from './client.js';
 
-const browser = await chromium.launch({ headless: false });
+const browser = await launchBrowser();
 try {
   const context = await browser.newContext();
   const page = await context.newPage();

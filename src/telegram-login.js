@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { launchBrowser, browserTransport } from './browser.js';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -8,8 +8,14 @@ export async function saveSession(context, file = sessionPath, active = () => tr
   const cookies = (await context.cookies(origin))
     .filter((c) => c.domain.replace(/^\./, '') === 'translations.telegram.org')
     .map(({ name, value, expires }) => ({ name, value, expires }));
-  if (!cookies.length || !(await new TelegramClient({ cookies }).status()).authenticated)
-    throw Error('Telegram did not accept the session.');
+  if (!cookies.length) throw Error('Telegram did not accept the session.');
+  const transport = await browserTransport(context.browser(), origin, cookies);
+  try {
+    if (!(await new TelegramClient({ request: transport.request }).status()).authenticated)
+      throw Error('Telegram did not accept the session.');
+  } finally {
+    await transport.close();
+  }
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID();
   try {
@@ -22,9 +28,9 @@ export async function saveSession(context, file = sessionPath, active = () => tr
 }
 
 export async function beginLogin() {
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   try {
-    const context = await browser.newContext({ locale: 'en-US', deviceScaleFactor: 2 });
+    const context = await browser.newContext({ deviceScaleFactor: 2 });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
