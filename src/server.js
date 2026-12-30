@@ -8,7 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { openClient } from './client.js';
+import { openClient, withClient } from './client.js';
 import { invoke, mcpServer, tools, packInput } from './tools.js';
 
 const makeClient = () => openClient({ writes: process.env.ALLOW_WRITES === 'true' });
@@ -36,7 +36,7 @@ export function createApp(
       const input = z.strictObject(packInput).parse(req.body);
       res.json(
         await store.track('API', 'export_pack', async () =>
-          languagePack(await factory(), { ...input, limit: Number.MAX_SAFE_INTEGER }),
+          withClient(factory, client => languagePack(client, { ...input, limit: Number.MAX_SAFE_INTEGER })),
         ),
       );
     } catch (err) {

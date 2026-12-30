@@ -6,7 +6,7 @@ This is an independent wrapper over the website and its AJAX calls. Telegram con
 
 ## Deploy on EasyPanel
 
-Build the repository with the included Dockerfile. Use a single replica and a dedicated HTTPS hostname routed to container port **3000**. Use `/health` for the health check. The container includes Chromium for on-demand Telegram sign-in. No desktop or browser installation is needed on the server.
+Build the repository with the included Dockerfile. Use a single replica and a dedicated HTTPS hostname routed to container port **3000**. Use `/health` for the health check. The container runs headed Firefox under Xvfb for dashboard login, session verification and website requests. Firefox supplies its native user agent. No host display is needed. Rebuild the image and retain the existing session volume when upgrading. For the same browser version and operating system at login and during use, sign in through the deployed dashboard.
 
 | Setting | Value |
 | --- | --- |
@@ -62,11 +62,11 @@ Run these commands in the project directory on a computer with a graphical deskt
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install firefox
 npm run login
 ```
 
-Click **Login** in the new Chromium window and approve Telegram's sign-in. The helper waits up to five minutes, verifies the session with the translation site and saves only translation-site cookies to `session/telegram.json` with mode 0600. The browser closes afterward. For a headless server, run the helper locally and transfer that file privately to the server's session directory with the configured UID/GID and restrictive permissions. Never send it to an AI agent. The server reads the file on each request. Check `session_status` and repeat login when the session expires. Removing the file disconnects subsequent requests. Revoke the session in Telegram to invalidate it remotely.
+Click **Login** in the new Firefox window and approve Telegram's sign-in. The helper waits up to five minutes, verifies the session with the translation site and saves only translation-site cookies to `session/telegram.json` with mode 0600. The browser closes afterward. For a headless server, run the helper locally and transfer that file privately to the server's session directory with the configured UID/GID and restrictive permissions. Never send it to an AI agent. The server reads the file on each request. Check `session_status` and repeat login when the session expires. Removing the file disconnects subsequent requests. Revoke the session in Telegram to invalidate it remotely.
 
 To allow submissions, set `ALLOW_WRITES=true` in `.env` and run `docker compose up -d`. Each Telegram write tool still defaults to a preview. Show it to the volunteer and obtain approval before calling the same tool with `confirm: true`. This flag is supplied by the client, so enable writes only for trusted clients. If submission times out, inspect the string before retrying. Votes and comments can otherwise change twice.
 
@@ -82,7 +82,7 @@ For **stdio with read-only Telegram access** with Node.js and Orca CLI, run `npm
 ORCA_PAGE="your-browser-page-id" node /absolute/path/to/src/server.js --stdio
 ```
 
-Replace the placeholder with the actual tab ID. The process must have access to the same Orca workspace and CLI. Keep the tab open on the translation site. Reads use same-origin requests inside that tab. Cookies stay in Orca. This mode does not sign Docker in. Local glossary edits are still available. The SQLite database is stored next to SESSION_FILE, which defaults to session/telegram.json relative to the working directory. For ordinary stdio without Orca, omit ORCA_PAGE and set SESSION_FILE to an absolute path if launching outside this directory. Stdio uses process access and requires no HTTP token.
+Replace the placeholder with the actual tab ID. The process must have access to the same Orca workspace and CLI. Keep the tab open on the translation site. Reads use same-origin requests inside that tab. Cookies stay in Orca. This mode does not sign Docker in. Local glossary edits are still available. The SQLite database is stored next to SESSION_FILE, which defaults to session/telegram.json relative to the working directory. For ordinary stdio and native Node servers, install Playwright Firefox as above and provide a display (on Linux servers use `xvfb-run -a node src/server.js --stdio` or omit `--stdio` for HTTP). The pinned Orca mode continues using the existing tab and its native identity. For ordinary stdio without Orca, omit ORCA_PAGE and set SESSION_FILE to an absolute path if launching outside this directory. Stdio uses process access and requires no HTTP token.
 
 ## Tools and JSON API
 
@@ -173,6 +173,6 @@ node --env-file=.env scripts/smoke.js
 ORCA_PAGE="your-browser-page-id" node scripts/smoke.js
 ```
 
-The tests use fixtures and a local MCP server. The optional smoke checks read live Simplified Chinese data and preview a draft without posting it. The Docker check also verifies a full Android export. Live checks depend on Telegram availability and the example key remaining in the catalog.
+The tests use fixtures and a local MCP server. With Firefox installed and a display available, run `TEST_FIREFOX=1 npm test` to also verify actual login and site headers and cookie handling against a local HTTP server. The optional smoke checks read live Simplified Chinese data and preview a draft without posting it. The Docker check also verifies a full Android export. Live checks depend on Telegram availability and the example key remaining in the catalog.
 
 The pinned parser overrides and small compat module expose the node predicates expected by Cheerio 1.x while using patched domutils, css-what and parse5 releases. Recheck the overrides when upgrading Cheerio.

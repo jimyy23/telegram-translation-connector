@@ -1,3 +1,4 @@
+import { acquireBrowser, browserTransport } from './browser.js';
 import { dirname, join } from 'node:path';
 import { sendSuggestion } from './suggestion-limit.js';
 import { CookieJar } from 'tough-cookie';
@@ -39,14 +40,35 @@ export async function openClient({ file = sessionPath, writes = false } = {}) {
   } catch (err) {
     if (err.code !== 'ENOENT') throw Error('Cannot read session file. Run npm run login again.');
   }
-  return new TelegramClient({ cookies, writes, file });
+  const lease = await acquireBrowser();
+  try {
+    const transport = await browserTransport(lease.browser, origin, cookies);
+    const client = new TelegramClient({ writes, file, request: transport.request });
+    client.close = async () => {
+      await transport.close().catch(() => {});
+      await lease.release();
+    };
+    return client;
+  } catch (error) {
+    await lease.release();
+    throw error;
+  }
+}
+
+export async function withClient(factory, operation) {
+  const client = await factory();
+  try {
+    return await operation(client);
+  } finally {
+    await client.close?.();
+  }
 }
 
 // A fresh jar per operation keeps the page hash paired with the session that loaded it.
 export class TelegramClient {
   #jar = new CookieJar();
   #pages = new Map();
-  constructor({ cookies = [], writes = false, request = fetch, file = sessionPath } = {}) {
+  constructor({ cookies = [], writes = false, request, file = sessionPath } = {}) {
     this.request = request;
     this.limitFile = join(dirname(file), 'suggestion-limit.sqlite');
     this.writes = writes;

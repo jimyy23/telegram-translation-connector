@@ -2,7 +2,7 @@ import { glossaryTools } from './glossary.js';
 import { emojiKeywords, languagePack } from './pack.js';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { detailPath } from './client.js';
+import { detailPath, withClient } from './client.js';
 import * as browse from './browse.js';
 import { getString } from './detail.js';
 import { recentActivity } from './activity.js';
@@ -128,10 +128,11 @@ export async function invoke(name, args, makeClient, store, channel = 'API') {
     const [, schema, run, write] = tools[name];
     const input = z.strictObject(schema).parse(args);
     if (Object.hasOwn(glossaryTools, name)) return run(store.db, input);
-    const client = await makeClient();
-    if (write && input.confirm && !client.writes)
-      throw Error('Writes disabled. Set ALLOW_WRITES=true to enable.');
-    return run(client, input);
+    return withClient(makeClient, (client) => {
+      if (write && input.confirm && !client.writes)
+        throw Error('Writes disabled. Set ALLOW_WRITES=true to enable.');
+      return run(client, input);
+    });
   });
 }
 

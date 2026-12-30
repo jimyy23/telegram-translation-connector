@@ -1,3 +1,4 @@
+import { withClient } from './client.js';
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +49,7 @@ export function mountDashboard(app, { admin, token, store, factory }) {
   router.post('/token', (_, res) => res.json({ token }));
   router.post('/status', async (_, res) => {
     try {
-      res.json(await (await factory()).status());
+      res.json(await withClient(factory, client => client.status()));
     } catch {
       res.status(502).json({ error: 'Could not check Telegram. Retry or reconnect.' });
     }
